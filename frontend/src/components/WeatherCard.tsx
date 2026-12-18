@@ -1,187 +1,185 @@
+import type { ReactNode } from "react";
 import {
+  DropletsIcon,
   EyeIcon,
+  GaugeIcon,
   SunriseIcon,
   SunsetIcon,
   ThermometerIcon,
   WindIcon,
-  DropletsIcon,
-  GaugeIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { OPEN_WEATHER_API_KEY } from "../constants";
+import { useWeather } from "../hooks/useWeather";
+import type { Units, WeatherData } from "../types/weather";
+import { formatTime, formatVisibility } from "../utils/format";
 
-type WeatherData = {
-  coord: {
-    lon: number;
-    lat: number;
-  };
-  weather: {
-    id: number;
-    main: string;
-    description: string;
-    icon: string;
-  }[];
-  main: {
-    temp: number;
-    feels_like: number;
-    temp_min: number;
-    temp_max: number;
-    pressure: number;
-    humidity: number;
-    sea_level: number;
-    grnd_level: number;
-  };
-  visibility: number;
-  wind: {
-    speed: number;
-    deg: number;
-  };
-  sys: {
-    country: string;
-    sunrise: number;
-    sunset: number;
-  };
-  id: number;
-  name: string;
-};
+interface WeatherCardProps {
+  city: string;
+  units?: Units;
+  initialWeather?: WeatherData | null;
+}
 
-const WeatherCard = ({ city }: { city: string }) => {
-  const [data, setData] = useState<WeatherData | null>(null);
+interface MetricTileProps {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  subValue?: string;
+}
 
-  useEffect(() => {
-    const getData = async () => {
-      const res = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${OPEN_WEATHER_API_KEY}&units=metric`
-      );
-      const parsedData = await res.json();
-      setData(parsedData);
-    };
-    getData();
-  }, []);
+function MetricTile({ icon, label, value, subValue }: MetricTileProps) {
+  return (
+    <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
+      <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <div className="text-lg font-semibold text-gray-900">{value}</div>
+      {subValue ? (
+        <div className="text-xs text-gray-600">{subValue}</div>
+      ) : null}
+    </div>
+  );
+}
 
-  const formatTime = (timestamp: number) => {
-    return new Date(timestamp * 1000).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+const WeatherCard = ({
+  city,
+  units = "metric",
+  initialWeather = null,
+}: WeatherCardProps) => {
+  const { data, loading, error } = useWeather(city, units, initialWeather);
 
-  console.log(data);
+  if (loading) {
+    return (
+      <article
+        aria-busy="true"
+        aria-label={`Loading weather for ${city}`}
+        className="max-w-md mx-auto bg-white rounded-xl shadow-lg p-6 w-full animate-pulse"
+      >
+        <div className="h-6 bg-gray-200 rounded w-1/2 mb-3" />
+        <div className="h-4 bg-gray-200 rounded w-1/3 mb-6" />
+        <div className="h-24 bg-gray-100 rounded mb-4" />
+        <div className="grid grid-cols-2 gap-4">
+          <div className="h-16 bg-gray-100 rounded" />
+          <div className="h-16 bg-gray-100 rounded" />
+        </div>
+      </article>
+    );
+  }
 
-  if (!data) return null;
+  if (error || !data) {
+    return (
+      <article
+        role="alert"
+        className="max-w-md mx-auto bg-white rounded-xl shadow-lg p-6 w-full border border-red-200"
+      >
+        <h2 className="text-xl font-bold text-gray-900 mb-1">{city}</h2>
+        <p className="text-sm text-red-700">
+          {error ?? "Weather data is currently unavailable."}
+        </p>
+      </article>
+    );
+  }
+
+  const tempUnit = data.units === "imperial" ? "°F" : "°C";
+  const windUnit = data.units === "imperial" ? "mph" : "m/s";
 
   return (
-    <div className="max-w-md mx-auto bg-white rounded-xl shadow-lg overflow-hidden w-full">
-      <div className="bg-gradient-to-r from-blue-500 to-blue-600 px-6 py-4">
+    <article className="max-w-md mx-auto bg-white rounded-xl shadow-lg overflow-hidden w-full">
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-2xl font-bold text-white">{data.name}</div>
-            <span className="text-blue-100 capitalize">
-              {data.weather[0].description}
-            </span>
+            <h2 className="text-2xl font-bold text-white">{data.name}</h2>
+            <p className="text-blue-100 capitalize">{data.description}</p>
           </div>
-          <img
-            src={`https://openweathermap.org/img/wn/${data.weather[0].icon}@4x.png`}
-            className="w-16 h-16"
-          />
+          {data.icon ? (
+            <img
+              src={`https://openweathermap.org/img/wn/${data.icon}@4x.png`}
+              alt={data.description || `${data.name} weather icon`}
+              className="w-16 h-16"
+            />
+          ) : null}
         </div>
       </div>
 
       <div className="p-6 space-y-4">
         <div className="bg-gradient-to-r from-orange-50 to-red-50 p-4 rounded-lg border border-orange-100">
-          <div className="flex items-center gap-2 text-lg font-semibold text-orange-800 mb-3">
-            <ThermometerIcon className="w-5 h-5" />
-            Temperature
+          <div className="flex items-center gap-2 text-lg font-semibold text-orange-900 mb-3">
+            <ThermometerIcon className="w-5 h-5" aria-hidden="true" />
+            <span>Temperature</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="text-2xl font-bold text-orange-900">
-                {data.main.temp}°C
+              <div className="text-2xl font-bold text-orange-950">
+                {data.temp}
+                {tempUnit}
               </div>
-              <div className="text-sm text-orange-700">Current</div>
+              <div className="text-sm text-orange-800">Current</div>
             </div>
             <div>
-              <div className="text-lg font-semibold text-orange-800">
-                Feels like {data.main.feels_like}°C
+              <div className="text-lg font-semibold text-orange-900">
+                Feels like {data.feelsLike}
+                {tempUnit}
               </div>
-              <div className="text-sm text-orange-600">
-                {data.main.temp_min}°C - {data.main.temp_max}°C
+              <div className="text-sm text-orange-800">
+                {data.tempMin}
+                {tempUnit} - {data.tempMax}
+                {tempUnit}
               </div>
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
-              <GaugeIcon className="min-w-4 w-4" />
-              Pressure
-            </div>
-            <div className="text-lg font-semibold text-gray-900">
-              {data.main.pressure} hPa
-            </div>
-          </div>
-
-          <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
-              <DropletsIcon className="min-w-4 w-4" />
-              Humidity
-            </div>
-            <div className="text-lg font-semibold text-gray-900">
-              {data.main.humidity}%
-            </div>
-          </div>
-
-          <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
-              <WindIcon className="min-w-4 w-4" />
-              Wind
-            </div>
-            <div className="text-lg font-semibold text-gray-900">
-              {data.wind.speed} m/s
-            </div>
-            <div className="text-xs text-gray-500">{data.wind.deg}°</div>
-          </div>
-
-          <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
-              <EyeIcon className="min-w-4 w-4" />
-              Visibility
-            </div>
-            <div className="text-lg font-semibold text-gray-900">
-              {(data.visibility / 1_000).toFixed(1)} km
-            </div>
-          </div>
+          <MetricTile
+            icon={<GaugeIcon className="min-w-4 w-4" aria-hidden="true" />}
+            label="Pressure"
+            value={`${data.pressure} hPa`}
+          />
+          <MetricTile
+            icon={<DropletsIcon className="min-w-4 w-4" aria-hidden="true" />}
+            label="Humidity"
+            value={`${data.humidity}%`}
+          />
+          <MetricTile
+            icon={<WindIcon className="min-w-4 w-4" aria-hidden="true" />}
+            label="Wind"
+            value={`${data.windSpeed} ${windUnit}`}
+            subValue={data.windDeg !== null ? `${data.windDeg}°` : undefined}
+          />
+          <MetricTile
+            icon={<EyeIcon className="min-w-4 w-4" aria-hidden="true" />}
+            label="Visibility"
+            value={formatVisibility(data.visibility)}
+          />
         </div>
 
         <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-100">
           <div className="grid grid-cols-2 gap-4">
             <div className="flex items-center gap-2">
-              <SunriseIcon className="min-w-4 w-4" />
+              <SunriseIcon className="min-w-4 w-4" aria-hidden="true" />
               <div>
-                <div className="text-sm font-medium text-yellow-800">
+                <div className="text-sm font-medium text-yellow-900">
                   Sunrise
                 </div>
-                <div className="text-lg font-semibold text-yellow-900">
-                  {formatTime(data.sys.sunrise)}
+                <div className="text-lg font-semibold text-yellow-950">
+                  {formatTime(data.sunrise)}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <SunsetIcon className="min-w-4 w-4" />
+              <SunsetIcon className="min-w-4 w-4" aria-hidden="true" />
               <div>
-                <div className="text-sm font-medium text-orange-800">
+                <div className="text-sm font-medium text-orange-900">
                   Sunset
                 </div>
-                <div className="text-lg font-semibold text-orange-900">
-                  {formatTime(data.sys.sunset)}
+                <div className="text-lg font-semibold text-orange-950">
+                  {formatTime(data.sunset)}
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 

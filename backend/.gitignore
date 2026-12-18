@@ -9,6 +9,10 @@ wheels/
 # Virtual environments
 .venv
 
+# Local environment & database
+.env
+weather.db
+
 # Editor directories and files
 .vscode/*
 .idea
