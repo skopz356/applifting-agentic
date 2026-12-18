@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { fetchCities } from "../api/weatherApi";
+import { useCallback, useEffect, useState } from "react";
+import { createCity, fetchCities } from "../api/weatherApi";
 import type { CityItem } from "../types/weather";
 
 interface UseCitiesResult {
   cities: CityItem[];
   loading: boolean;
   error: string | null;
+  addCity: (name: string) => Promise<void>;
 }
 
 export function useCities(search = ""): UseCitiesResult {
@@ -34,5 +35,12 @@ export function useCities(search = ""): UseCitiesResult {
     return () => controller.abort();
   }, [search]);
 
-  return { cities, loading, error };
+  const addCity = useCallback(async (name: string) => {
+    const created = await createCity(name);
+    setCities((prev) =>
+      prev.some((item) => item.id === created.id) ? prev : [...prev, created]
+    );
+  }, []);
+
+  return { cities, loading, error, addCity };
 }
