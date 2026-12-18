@@ -1,8 +1,8 @@
 import { API_BASE_URL } from "../constants";
 import type { CityItem, Units, WeatherData } from "../types/weather";
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal });
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -25,7 +25,15 @@ export async function fetchCities(
   const query = search.trim()
     ? `?search=${encodeURIComponent(search.trim())}`
     : "";
-  return fetchJson<CityItem[]>(`${API_BASE_URL}/cities${query}`, signal);
+  return fetchJson<CityItem[]>(`${API_BASE_URL}/cities${query}`, { signal });
+}
+
+export async function createCity(name: string): Promise<CityItem> {
+  return fetchJson<CityItem>(`${API_BASE_URL}/cities`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
 }
 
 export async function fetchWeather(
@@ -34,5 +42,7 @@ export async function fetchWeather(
   signal?: AbortSignal
 ): Promise<WeatherData> {
   const params = new URLSearchParams({ city, units });
-  return fetchJson<WeatherData>(`${API_BASE_URL}/weather?${params}`, signal);
+  return fetchJson<WeatherData>(`${API_BASE_URL}/weather?${params}`, {
+    signal,
+  });
 }

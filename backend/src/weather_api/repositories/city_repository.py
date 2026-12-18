@@ -18,6 +18,15 @@ def list_cities_with_search_counts(
     return db.execute(query, (f"%{search}%",)).fetchall()
 
 
+def city_exists(db: sqlite3.Connection, name: str) -> bool:
+    """Return True if a city with the given name exists (case-insensitive)."""
+    row = db.execute(
+        "SELECT 1 FROM cities WHERE LOWER(name) = LOWER(?) LIMIT 1",
+        (name,),
+    ).fetchone()
+    return row is not None
+
+
 def create_city(db: sqlite3.Connection, name: str) -> int:
     """Insert a new city and return its generated id."""
     now = datetime.now(timezone.utc).isoformat()

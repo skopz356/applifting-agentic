@@ -1,16 +1,28 @@
+import { useState } from "react";
+import { PlusIcon } from "lucide-react";
+import AddCityModal from "./components/AddCityModal";
 import WeatherCard from "./components/WeatherCard";
 import { useCities } from "./hooks/useCities";
 
 function App() {
-  const { cities, loading, error } = useCities();
+  const { cities, loading, error, addCity } = useCities();
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   return (
     <main className="min-h-screen bg-gray-100 w-full py-8 px-4">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-8">
+        <header className="mb-8 flex items-center justify-between gap-4">
           <h1 className="text-3xl font-bold text-gray-900">
             Weather Dashboard
           </h1>
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors cursor-pointer"
+          >
+            <PlusIcon className="h-4 w-4" />
+            <span>Add city</span>
+          </button>
         </header>
 
         {loading ? (
@@ -38,6 +50,12 @@ function App() {
           </div>
         )}
       </div>
+
+      <AddCityModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        onAddCity={addCity}
+      />
     </main>
   );
 }

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from weather_api.config import settings
 from weather_api.db import get_db
 from weather_api.repositories.city_repository import (
+    city_exists,
     create_city,
     delete_city as delete_city_row,
     list_cities_with_search_counts,
@@ -13,6 +14,7 @@ from weather_api.repositories.city_repository import (
 from weather_api.services.weather_service import get_weather
 
 router = APIRouter(prefix="/cities", tags=["cities"])
+MAX_CITY_NAME_LENGTH = 100
 
 
 def verify_admin_token(authorization: str | None = Header(default=None)) -> None:
@@ -85,9 +87,43 @@ async def add_city(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Field 'name' must be a non-empty string",
         )
+    if len(name) > MAX_CITY_NAME_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field 'name' must be at most {MAX_CITY_NAME_LENGTH} characters",
+        )
 
-    city_id = create_city(db, name)
-    return {"id": city_id, "name": name}
+    if city_exists(db, name):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"City '{name}' already exists",
+        )
+
+    weather_data = get_weather(name)
+    resolved_name = str(weather_data.get("name") or name).strip()
+    country = str(weather_data.get("country") or "").strip()
+    canonical_name = f"{resolved_name},{country}" if country else resolved_name
+
+    if canonical_name.lower() != name.lower() and city_exists(db, canonical_name):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"City '{canonical_name}' already exists",
+        )
+
+    try:
+        city_id = create_city(db, canonical_name)
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"City '{canonical_name}' already exists",
+        ) from exc
+
+    return {
+        "id": city_id,
+        "name": canonical_name,
+        "searches": 0,
+        "weather": weather_data,
+    }
 
 
 @router.delete("/{city_id}")
